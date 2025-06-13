@@ -6,47 +6,111 @@ namespace VRTraining.Core.Managers
 {
     public class TaskManager : MonoBehaviour
     {
-        [SerializeField] private List<MonoBehaviour> taskComponents;
+        [Header("External References")]
+        [SerializeField] private MonoBehaviour moduleSource; // Must implement IModule
+        [SerializeField] private MonoBehaviour modeProviderSource; // Must implement ITrainingModeProvider
+        [SerializeField] private MonoBehaviour feedbackSource; // Must implement IFeedback
+
+        private IModule module;
+        private ITrainingModeProvider modeProvider;
+        private IFeedback feedback;
 
         private List<ITask> tasks = new();
-
         private int currentTaskIndex = 0;
+
+        private bool isRunning = false;
 
         private void Awake()
         {
-            foreach (var task in taskComponents)
+            // Cast safely
+            module = moduleSource as IModule;
+            modeProvider = modeProviderSource as ITrainingModeProvider;
+            feedback = feedbackSource as IFeedback;
+
+            if (module == null || modeProvider == null || feedback == null)
             {
-                if (task is ITask iTask)
-                    tasks.Add(iTask);
+                Debug.LogError("TaskManager: One or more components are not set up properly.");
+                enabled = false;
+                return;
             }
+
+            tasks = module.GetAllTasks();
         }
 
-        public void StartTraining()
+        public void StartModule()
         {
-            if (tasks.Count == 0) return;
+            if (tasks == null || tasks.Count == 0)
+            {
+                Debug.LogWarning("TaskManager: No tasks found.");
+                return;
+            }
+
             currentTaskIndex = 0;
-            tasks[currentTaskIndex].StartTask();
+            isRunning = true;
+
+            module.StartModule();
+            StartCurrentTask();
+        }
+
+        private void StartCurrentTask()
+        {
+            if (currentTaskIndex < tasks.Count)
+            {
+                var task = tasks[currentTaskIndex];
+                task.StartTask();
+
+                if (modeProvider.ShowHints)
+                    feedback.ShowHint(task.Description);
+            }
+            else
+            {
+                EndModule();
+            }
         }
 
         public void CompleteCurrentTask()
         {
-            if (currentTaskIndex >= tasks.Count) return;
+            if (!isRunning) return;
 
-            tasks[currentTaskIndex].CompleteTask();
+            var task = tasks[currentTaskIndex];
+            task.CompleteTask();
+            feedback.ShowSuccessFeedback($"{task.TaskName} completed!");
 
             currentTaskIndex++;
+
             if (currentTaskIndex < tasks.Count)
-                tasks[currentTaskIndex].StartTask();
+                StartCurrentTask();
             else
-                Debug.Log("All tasks completed!");
+                EndModule();
         }
 
-        public void ResetAllTasks()
+        public void FailCurrentTask()
+        {
+            var task = tasks[currentTaskIndex];
+            task.FailTask();
+            feedback.ShowErrorFeedback($"Failed: {task.TaskName}");
+
+            if (!modeProvider.AllowRetry)
+            {
+                currentTaskIndex++;
+                StartCurrentTask();
+            }
+        }
+
+        public void ResetModule()
         {
             foreach (var task in tasks)
                 task.ResetTask();
 
             currentTaskIndex = 0;
+            StartCurrentTask();
+        }
+
+        private void EndModule()
+        {
+            isRunning = false;
+            module.EndModule();
+            feedback.ShowSuccessFeedback("Training Complete!");
         }
     }
 }
