@@ -1,0 +1,11 @@
+{
+  "name": "vr-training-core",
+  "version": "0.1.0",
+  "displayName": "VR Training Core",
+  "description": "Core systems and APIs for modular VR training experiences.",
+  "unity": "2021.3",
+  "author": {
+    "name": "Duarte Mota",
+    "email": "dmpena22@gmail.com"
+  }
+}
