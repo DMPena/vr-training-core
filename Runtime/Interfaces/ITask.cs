@@ -2,6 +2,7 @@ namespace VRTraining.Core.Interfaces
 {
     public interface ITask
     {
+        string TaskID { get; }           // <-- Add this line
         string TaskName { get; }
         string Description { get; }
 
@@ -12,6 +13,8 @@ namespace VRTraining.Core.Interfaces
         void CompleteTask();
         void FailTask();
         void ResetTask();
+
+        event System.Action OnTaskCompleted;
     }
 }
 

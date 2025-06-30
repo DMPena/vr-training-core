@@ -26,17 +26,24 @@ namespace VRTraining.Core.Managers
             module = moduleSource as IModule;
             modeProvider = modeProviderSource as ITrainingModeProvider;
             feedback = feedbackSource as IFeedback;
-
             if (module == null || modeProvider == null || feedback == null)
             {
                 Debug.LogError("TaskManager: One or more components are not set up properly.");
                 enabled = false;
                 return;
             }
-
             tasks = module.GetAllTasks();
         }
 
+        private void Start()
+        {
+            StartModule();
+            foreach (var task in tasks)
+            {
+                task.OnTaskCompleted += OnTaskCompletedHandler;
+                Debug.Log($"TaskManager: Loaded task - {task.TaskName}: {task.Description}");
+            }
+        }
         public void StartModule()
         {
             if (tasks == null || tasks.Count == 0)
@@ -57,10 +64,8 @@ namespace VRTraining.Core.Managers
             if (currentTaskIndex < tasks.Count)
             {
                 var task = tasks[currentTaskIndex];
+                // task.OnTaskCompleted += OnTaskCompletedHandler;
                 task.StartTask();
-
-                if (modeProvider.ShowHints)
-                    feedback.ShowHint(task.Description);
             }
             else
             {
@@ -73,6 +78,7 @@ namespace VRTraining.Core.Managers
             if (!isRunning) return;
 
             var task = tasks[currentTaskIndex];
+            task.OnTaskCompleted -= OnTaskCompletedHandler;
             task.CompleteTask();
             feedback.ShowSuccessFeedback($"{task.TaskName} completed!");
 
@@ -97,6 +103,13 @@ namespace VRTraining.Core.Managers
             }
         }
 
+        private void OnTaskCompletedHandler()
+        {
+            CompleteCurrentTask();
+            // task.OnTaskCompleted -= OnTaskCompletedHandler;
+            Debug.Log("complete current task");
+        }
+
         public void ResetModule()
         {
             foreach (var task in tasks)
@@ -111,6 +124,15 @@ namespace VRTraining.Core.Managers
             isRunning = false;
             module.EndModule();
             feedback.ShowSuccessFeedback("Training Complete!");
+        }
+
+        private void OnDestroy()
+        {
+            // Unsubscribe to prevent memory leaks
+            foreach (var task in tasks)
+            {
+                task.OnTaskCompleted -= OnTaskCompletedHandler;
+            }
         }
     }
 }
