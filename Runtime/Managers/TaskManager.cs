@@ -7,9 +7,9 @@ namespace VRTraining.Core.Managers
     public class TaskManager : MonoBehaviour
     {
         [Header("External References")]
-        [SerializeField] private MonoBehaviour moduleSource; // Must implement IModule
-        [SerializeField] private MonoBehaviour modeProviderSource; // Must implement ITrainingModeProvider
-        [SerializeField] private MonoBehaviour feedbackSource; // Must implement IFeedback
+        [SerializeField] private MonoBehaviour moduleSource; 
+        [SerializeField] private MonoBehaviour modeProviderSource; 
+        [SerializeField] private MonoBehaviour feedbackSource;
 
         private IModule module;
         private ITrainingModeProvider modeProvider;
@@ -33,16 +33,18 @@ namespace VRTraining.Core.Managers
                 return;
             }
             tasks = module.GetAllTasks();
+            
         }
 
         private void Start()
         {
-            StartModule();
+            SetModeProviderForTasks(tasks, modeProviderSource, modeProvider);
             foreach (var task in tasks)
             {
                 task.OnTaskCompleted += OnTaskCompletedHandler;
-                Debug.Log($"TaskManager: Loaded task - {task.TaskName}: {task.Description}");
+                // Debug.Log($"TaskManager: Loaded task - {task.TaskName}: {task.Description}");
             }
+            StartModule();
         }
         public void StartModule()
         {
@@ -80,7 +82,7 @@ namespace VRTraining.Core.Managers
             var task = tasks[currentTaskIndex];
             task.OnTaskCompleted -= OnTaskCompletedHandler;
             task.CompleteTask();
-            feedback.ShowSuccessFeedback($"{task.TaskName} completed!");
+            // feedback.ShowSuccessFeedback($"{task.TaskName} completed!");
 
             currentTaskIndex++;
 
@@ -94,7 +96,7 @@ namespace VRTraining.Core.Managers
         {
             var task = tasks[currentTaskIndex];
             task.FailTask();
-            feedback.ShowErrorFeedback($"Failed: {task.TaskName}");
+            // feedback.ShowErrorFeedback($"Failed: {task.TaskName}");
 
             if (!modeProvider.AllowRetry)
             {
@@ -106,8 +108,6 @@ namespace VRTraining.Core.Managers
         private void OnTaskCompletedHandler()
         {
             CompleteCurrentTask();
-            // task.OnTaskCompleted -= OnTaskCompletedHandler;
-            Debug.Log("complete current task");
         }
 
         public void ResetModule()
@@ -132,6 +132,17 @@ namespace VRTraining.Core.Managers
             foreach (var task in tasks)
             {
                 task.OnTaskCompleted -= OnTaskCompletedHandler;
+            }
+        }
+
+        private void SetModeProviderForTasks(IEnumerable<ITask> tasks, MonoBehaviour modeProviderSource, ITrainingModeProvider modeProvider)
+        {
+            foreach (var task in tasks)
+            {
+                if (task is AbstractTask abstractTask)
+                {
+                    abstractTask.SetModeProvider(modeProviderSource, modeProvider);
+                }
             }
         }
     }
