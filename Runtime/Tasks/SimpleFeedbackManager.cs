@@ -33,37 +33,46 @@ public class SimpleFeedbackManager : MonoBehaviour, IFeedback
         if (impulsePlayer) TriggerHaptic(0.2f, 0.1f); // Light haptic
         Debug.Log($"[HINT] {hint}");
         if (uiPanel) uiPanel.SetActive(true);
-        if (feedbackText) feedbackText.text = hint;
+        SetFeedbackText(hint, Color.white);
         if (audioSource && hintClip) audioSource.PlayOneShot(hintClip);
     }
 
-    public void ShowSuccessFeedback(string message)
+    public Coroutine ShowSuccessFeedback(string message, float fadeDelay = 2f)
     {
         if (impulsePlayer) TriggerHaptic(0.5f, 0.2f); // Softer haptic
-        if(uiPanel) uiPanel.SetActive(true);
+        if (uiPanel) uiPanel.SetActive(true);
+        SetFeedbackText(message, Color.green);
+        if (audioSource && successClip) audioSource.PlayOneShot(successClip);
+        return StartCoroutine(FadeOutText(fadeDelay));
+    }
+
+    private void SetFeedbackText(string textMessage, Color color)
+    {
         if (feedbackText)
         {
-            feedbackText.text = message;
-            feedbackText.color = Color.green;
-            StartCoroutine(FadeOutText());
+            feedbackText.text = textMessage;
+            feedbackText.color = color;
         }
-            if (audioSource && successClip) audioSource.PlayOneShot(successClip);
-        // Debug.Log($"[SUCCESS] {message}");
     }
 
-    IEnumerator FadeOutText()
+    private IEnumerator FadeOutText(float delay)
     {
-        yield return new WaitForSeconds(2f);
-        if (feedbackText) feedbackText.text = "";
-        if(uiPanel) uiPanel.SetActive(false);
+        yield return new WaitForSeconds(delay);
+        if (feedbackText)
+        {
+            feedbackText.text = "";
+            feedbackText.color = Color.white;
+        }
+        if (uiPanel) uiPanel.SetActive(false);
     }
 
-    public void ShowErrorFeedback(string message)
+    public Coroutine ShowErrorFeedback(string message, float fadeDelay = 2f)
     {
         if (impulsePlayer) TriggerHaptic(0.7f, 0.3f); // Intense haptic
-        if (feedbackText) feedbackText.text = message;
+        SetFeedbackText(message, Color.red);
         if (audioSource && errorClip) audioSource.PlayOneShot(errorClip);
         Debug.LogError($"[ERROR] {message}");
+        return StartCoroutine(FadeOutText(fadeDelay));
     }
 
     public void ClearFeedback()
