@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections;
 using VRTraining.Core.Interfaces;
 
 public abstract class AbstractTask : MonoBehaviour, ITask
@@ -32,6 +33,10 @@ public abstract class AbstractTask : MonoBehaviour, ITask
 
     protected Highlightable highlightTarget;
 
+    [Header("Feedback Messages")]
+    [SerializeField] protected string successMessage = "Task completed successfully!";
+    [SerializeField] protected string failMessage = "Task failed.";
+
     protected virtual void SetHighlightTarget(GameObject target)
     {
         highlightTarget = target ? target.GetComponent<Highlightable>() : null;
@@ -60,5 +65,24 @@ public abstract class AbstractTask : MonoBehaviour, ITask
     {
         modeProviderSource = providerSource;
         modeProvider = provider;
+    }
+
+    protected IEnumerator CompleteAfterFeedback(
+    IFeedback feedbackManager,
+    string message,
+    float duration,
+    bool isSuccess)
+    {
+        Coroutine feedbackRoutine = isSuccess
+            ? feedbackManager.ShowSuccessFeedback(message, duration)
+            : feedbackManager.ShowErrorFeedback(message, duration);
+
+        if (feedbackRoutine != null)
+            yield return feedbackRoutine;
+
+        if (isSuccess)
+            this.CompleteTask();
+        else
+            this.FailTask();
     }
 }
