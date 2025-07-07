@@ -16,7 +16,7 @@ public abstract class AbstractTask : MonoBehaviour, ITask
     public virtual void StartTask() { }
     public virtual void CompleteTask()
     {
-        IsCompleted = true;
+        // IsCompleted = true;
         // Debug.Log($"[Task] {TaskName} completed!");
         OnTaskCompleted?.Invoke();
     }
@@ -81,8 +81,27 @@ public abstract class AbstractTask : MonoBehaviour, ITask
             yield return feedbackRoutine;
 
         if (isSuccess)
-            this.CompleteTask();
+            FinalizeTaskCompletion();
         else
-            this.FailTask();
+            FinalizeTaskFailure();
+    }
+
+    protected void FinalizeTaskCompletion()
+    {
+        if (!IsCompleted)
+        {
+            IsCompleted = true;
+            OnTaskCompleted?.Invoke();
+        }
+    }
+    protected void FinalizeTaskFailure()
+    {
+        if (!IsCompleted)
+        {
+            IsCompleted = true;
+            // Place any failure-specific logic here (e.g., logging, analytics, events)
+            // Optionally, you could add an OnTaskFailed event if needed
+            Debug.LogWarning($"[Task] {TaskName} finalized as failed.");
+        }
     }
 }
