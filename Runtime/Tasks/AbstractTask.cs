@@ -33,6 +33,13 @@ public abstract class AbstractTask : MonoBehaviour, ITask
 
     protected Highlightable highlightTarget;
 
+
+    [Header("Visual Cue Settings")]
+    [SerializeField] protected ParticleSystem visualCue;
+    [SerializeField] protected Transform visualCueTargetTransform; // Where to place the cue
+    [SerializeField] protected Vector3 visualCueOffset = Vector3.zero;
+    [SerializeField] protected float visualCueStartSize = 1f;
+
     [Header("Feedback Messages")]
     [SerializeField] protected string successMessage = "Task completed successfully!";
     [SerializeField] protected string failMessage = "Task failed.";
@@ -103,5 +110,30 @@ public abstract class AbstractTask : MonoBehaviour, ITask
             // Optionally, you could add an OnTaskFailed event if needed
             Debug.LogWarning($"[Task] {TaskName} finalized as failed.");
         }
+    }
+
+    protected void ShowVisualCue(Transform target = null, Vector3? offset = null, float? startSize = null)
+    {
+        if (visualCue != null)
+        {
+            // Set position
+            Transform cueTarget = target ?? visualCueTargetTransform;
+            Vector3 cueOffset = offset ?? visualCueOffset;
+            if (cueTarget != null)
+                visualCue.transform.position = cueTarget.position + cueOffset;
+
+            // Set start size
+            var main = visualCue.main;
+            main.startSize = startSize ?? visualCueStartSize;
+
+            if (!visualCue.isPlaying)
+                visualCue.Play();
+        }
+    }
+
+    protected void HideVisualCue()
+    {
+        if (visualCue != null && visualCue.isPlaying)
+            visualCue.Stop();
     }
 }
