@@ -31,7 +31,7 @@ public class SimpleFeedbackManager : MonoBehaviour, IFeedback
     {
 
         if (impulsePlayer) TriggerHaptic(0.2f, 0.1f); // Light haptic
-        Debug.Log($"[HINT] {hint}");
+        // Debug.Log($"[HINT] {hint}");
         if (uiPanel) uiPanel.SetActive(true);
         SetFeedbackText(hint, Color.white);
         if (audioSource && hintClip) audioSource.PlayOneShot(hintClip);
@@ -71,7 +71,7 @@ public class SimpleFeedbackManager : MonoBehaviour, IFeedback
         if (impulsePlayer) TriggerHaptic(0.7f, 0.3f); // Intense haptic
         SetFeedbackText(message, Color.red);
         if (audioSource && errorClip) audioSource.PlayOneShot(errorClip);
-        Debug.LogError($"[ERROR] {message}");
+        // Debug.LogError($"[ERROR] {message}");
         return StartCoroutine(FadeOutText(fadeDelay));
     }
 
