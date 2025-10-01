@@ -47,6 +47,10 @@ public abstract class AbstractTask : MonoBehaviour, ITask
     protected virtual void SetHighlightTarget(GameObject target)
     {
         highlightTarget = target ? target.GetComponent<Highlightable>() : null;
+        if (highlightTarget == null && target != null)
+        {
+            highlightTarget = target.GetComponentInChildren<Highlightable>(true);
+        }
     }
 
     protected void SetHighlight(bool value, bool useOutlineOnly)
