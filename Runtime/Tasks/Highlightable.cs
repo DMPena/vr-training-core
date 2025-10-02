@@ -12,46 +12,93 @@ public class Highlightable : MonoBehaviour
     [SerializeField] private float pulseSpeed = 2f;
     [SerializeField] private Color pulseColor = Color.yellow;
 
-    private Material[] defaultMaterials;
-    private Color[] defaultColors;
-    private Renderer rend;
+    private Renderer[] renderers;
+    private Material[][] defaultMaterialsPerRenderer;
+    private Color[][] defaultColorsPerRenderer;
+
+    // MaterialPropertyBlock for inexpensive per-renderer overrides (no instancing)
+    private MaterialPropertyBlock propBlock;
+    private bool isHighlighted = false;
 
     private bool isPulsing = false;
     private float pulseTime = 0f;
 
     private void Awake()
     {
-        rend = GetComponent<Renderer>();
-        defaultMaterials = rend.materials;
-        // Store the original color(s) of the first material(s)
-        defaultColors = new Color[defaultMaterials.Length];
-        for (int i = 0; i < defaultMaterials.Length; i++)
-        {
-            if (defaultMaterials[i].HasProperty("_BaseColor"))
-                defaultColors[i] = defaultMaterials[i].GetColor("_BaseColor");
-            else if (defaultMaterials[i].HasProperty("_Color"))
-                defaultColors[i] = defaultMaterials[i].GetColor("_Color");
-            else
-                defaultColors[i] = Color.white;
-        }
-    }
+        // gather all renderers under this object (MeshRenderer, SkinnedMeshRenderer, etc.)
+        renderers = GetComponentsInChildren<Renderer>();
 
+        defaultMaterialsPerRenderer = new Material[renderers.Length][];
+        defaultColorsPerRenderer = new Color[renderers.Length][];
+
+        for (int r = 0; r < renderers.Length; r++)
+        {
+            var rend = renderers[r];
+            var mats = rend.sharedMaterials;
+            defaultMaterialsPerRenderer[r] = mats;
+            defaultColorsPerRenderer[r] = new Color[mats.Length];
+
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                if (m == null) { defaultColorsPerRenderer[r][i] = Color.white; continue; }
+                if (m.HasProperty("_BaseColor"))
+                    defaultColorsPerRenderer[r][i] = m.GetColor("_BaseColor");
+                else if (m.HasProperty("_Color"))
+                    defaultColorsPerRenderer[r][i] = m.GetColor("_Color");
+                else if (m.HasProperty("_EmissionColor"))
+                    defaultColorsPerRenderer[r][i] = m.GetColor("_EmissionColor");
+                else
+                    defaultColorsPerRenderer[r][i] = Color.white;
+            }
+        }
+
+        propBlock = new MaterialPropertyBlock();
+    }
 
     private void Update()
     {
-        if (isPulsing && highlightMaterial != null)
+        if (!isHighlighted) return;
+
+        if (!isPulsing) return;
+
+        // advance pulse (keep value small and monotonic for shader)
+        pulseTime += Time.deltaTime * pulseSpeed;
+        float phase = (Mathf.Sin(pulseTime) + 1f) * 0.5f; // 0..1
+
+        // Preferred: shader supports a _Pulse (0..1) and _PulseColor property.
+        // We'll set those if available; otherwise fall back to tinting _BaseColor/_Color.
+        for (int r = 0; r < renderers.Length; r++)
         {
-            pulseTime += Time.deltaTime * pulseSpeed;
-            float t = (Mathf.Sin(pulseTime) + 1f) * 0.5f; // 0 to 1
+            var rend = renderers[r];
+            var mats = rend.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                propBlock.Clear();
 
-            // Lerp between default color and highlight color
-            Color lerpedColor = Color.Lerp(defaultColors[0], pulseColor, t);
+                if (m != null && m.HasProperty("_Pulse"))
+                {
+                    propBlock.SetFloat("_Pulse", phase);
+                    if (m.HasProperty("_PulseColor"))
+                        propBlock.SetColor("_PulseColor", pulseColor);
+                    else if (m.HasProperty("_EmissionColor"))
+                        propBlock.SetColor("_EmissionColor", Color.Lerp(defaultColorsPerRenderer[r][i], pulseColor, phase));
+                }
+                else
+                {
+                    // fallback: lerp base color on CPU and set it
+                    var lerped = Color.Lerp(defaultColorsPerRenderer[r][i], pulseColor, phase);
+                    if (m != null && m.HasProperty("_BaseColor"))
+                        propBlock.SetColor("_BaseColor", lerped);
+                    else if (m != null && m.HasProperty("_Color"))
+                        propBlock.SetColor("_Color", lerped);
+                    else if (m != null && m.HasProperty("_EmissionColor"))
+                        propBlock.SetColor("_EmissionColor", lerped);
+                }
 
-            // For URP/Lit use "_BaseColor", for Standard use "_Color"
-            if (highlightMaterial.HasProperty("_BaseColor"))
-                highlightMaterial.SetColor("_BaseColor", lerpedColor);
-            else if (highlightMaterial.HasProperty("_Color"))
-                highlightMaterial.SetColor("_Color", lerpedColor);
+                rend.SetPropertyBlock(propBlock, i);
+            }
         }
     }
 
@@ -61,32 +108,75 @@ public class Highlightable : MonoBehaviour
         {
             isPulsing = pulse;
             pulseTime = 0f;
+            isHighlighted = true;
             if (useOutlineOnly && outlineMaterial != null)
             {
-                Material[] mats = new Material[defaultMaterials.Length + 1];
-                defaultMaterials.CopyTo(mats, 0);
-                mats[mats.Length - 1] = outlineMaterial;
-                rend.materials = mats;
+                // append outline material to each renderer's material array
+                for (int r = 0; r < renderers.Length; r++)
+                {
+                    var rend = renderers[r];
+                    var baseMats = defaultMaterialsPerRenderer[r];
+                    var mats = new Material[baseMats.Length + 1];
+                    baseMats.CopyTo(mats, 0);
+                    mats[mats.Length - 1] = outlineMaterial;
+                    rend.materials = mats; // intentional instance here for outline pass
+                }
             }
             else if (highlightMaterial != null)
             {
-                Material[] mats = new Material[defaultMaterials.Length];
-                for (int i = 0; i < mats.Length; i++)
-                    mats[i] = highlightMaterial;
-                rend.materials = mats;
+                // Prefer shader-driven pulse: set a single property if shader supports it.
+                for (int r = 0; r < renderers.Length; r++)
+                {
+                    var rend = renderers[r];
+                    var mats = rend.sharedMaterials;
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        var m = mats[i];
+                        propBlock.Clear();
+
+                        if (m != null && m.HasProperty("_Pulse"))
+                        {
+                            // start pulse at 0 (shader will use _Pulse and _PulseColor)
+                            propBlock.SetFloat("_Pulse", 0f);
+                            if (m.HasProperty("_PulseColor"))
+                                propBlock.SetColor("_PulseColor", highlightMaterial.HasProperty("_PulseColor") ? highlightMaterial.GetColor("_PulseColor") : pulseColor);
+                            else if (m.HasProperty("_EmissionColor"))
+                                propBlock.SetColor("_EmissionColor", highlightMaterial.HasProperty("_EmissionColor") ? highlightMaterial.GetColor("_EmissionColor") : pulseColor);
+                        }
+                        else
+                        {
+                            // fallback: tint base color via MPB
+                            if (m != null && m.HasProperty("_BaseColor"))
+                                propBlock.SetColor("_BaseColor", highlightMaterial.HasProperty("_BaseColor") ? highlightMaterial.GetColor("_BaseColor") : pulseColor);
+                            else if (m != null && m.HasProperty("_Color"))
+                                propBlock.SetColor("_Color", highlightMaterial.HasProperty("_Color") ? highlightMaterial.GetColor("_Color") : pulseColor);
+                            else if (m != null && m.HasProperty("_EmissionColor"))
+                                propBlock.SetColor("_EmissionColor", highlightMaterial.HasProperty("_EmissionColor") ? highlightMaterial.GetColor("_EmissionColor") : pulseColor);
+                        }
+
+                        rend.SetPropertyBlock(propBlock, i);
+                    }
+                }
             }
         }
         else
         {
             isPulsing = false;
+            isHighlighted = false;
             // Restore original materials and colors
-            rend.materials = defaultMaterials;
-            for (int i = 0; i < defaultMaterials.Length; i++)
+            for (int r = 0; r < renderers.Length; r++)
             {
-                if (defaultMaterials[i].HasProperty("_BaseColor"))
-                    defaultMaterials[i].SetColor("_BaseColor", defaultColors[i]);
-                else if (defaultMaterials[i].HasProperty("_Color"))
-                    defaultMaterials[i].SetColor("_Color", defaultColors[i]);
+                var rend = renderers[r];
+                // restore original shared materials array (no instancing)
+                rend.materials = defaultMaterialsPerRenderer[r];
+
+                // clear property blocks for each material index
+                var mats = defaultMaterialsPerRenderer[r];
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    propBlock.Clear();
+                    rend.SetPropertyBlock(propBlock, i);
+                }
             }
         }
     }
