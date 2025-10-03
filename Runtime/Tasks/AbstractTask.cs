@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using System.Collections;
 using VRTraining.Core.Interfaces;
@@ -43,6 +44,10 @@ public abstract class AbstractTask : MonoBehaviour, ITask
     [Header("Feedback Messages")]
     [SerializeField] protected string successMessage = "Task completed successfully!";
     [SerializeField] protected string failMessage = "Task failed.";
+
+    [Header("Hint Settings")]
+    // Default delay (seconds) before showing training-mode hint; tasks can override if needed
+    [SerializeField] protected float hintDelay = 15f;
 
     protected virtual void SetHighlightTarget(GameObject target)
     {
@@ -139,5 +144,30 @@ public abstract class AbstractTask : MonoBehaviour, ITask
     {
         if (visualCue != null && visualCue.isPlaying)
             visualCue.Stop();
+    }
+
+    // ------------------------
+    // Hint timer helpers (shared by tasks)
+    // Start a delayed hint coroutine that runs `showAction` after `delay` seconds.
+    // Returns the running Coroutine so caller can cancel it later.
+    protected Coroutine StartHintTimer(float delay, Action showAction)
+    {
+        return StartCoroutine(HintTimerCoroutine(delay, showAction));
+    }
+
+    // Cancel a running hint coroutine by reference (sets the ref to null)
+    protected void CancelHintTimer(ref Coroutine hintCoroutine)
+    {
+        if (hintCoroutine != null)
+        {
+            try { StopCoroutine(hintCoroutine); } catch { }
+            hintCoroutine = null;
+        }
+    }
+
+    private IEnumerator HintTimerCoroutine(float delay, Action showAction)
+    {
+        yield return new WaitForSeconds(delay);
+        showAction?.Invoke();
     }
 }
