@@ -80,12 +80,40 @@ namespace VRTraining.Core.Managers
         {
             if (!isRunning) return;
 
+            tasks[currentTaskIndex].CompleteTask();
+        }
+
+        public void FailCurrentTask()
+        {
+            if (!isRunning || currentTaskIndex >= tasks.Count) return;
+
+            var task = tasks[currentTaskIndex];
+            task.FailTask();
+        }
+
+        private void OnTaskCompletedHandler()
+        {
+            if (!isRunning || currentTaskIndex >= tasks.Count ||
+                tasks[currentTaskIndex].State != TaskState.Completed)
+                return;
+
+            AdvanceToNextTask();
+        }
+
+        private void OnTaskFailedHandler()
+        {
+            if (!isRunning || currentTaskIndex >= tasks.Count ||
+                tasks[currentTaskIndex].State != TaskState.Failed || modeProvider.AllowRetry)
+                return;
+
+            AdvanceToNextTask();
+        }
+
+        private void AdvanceToNextTask()
+        {
             var task = tasks[currentTaskIndex];
             task.OnTaskCompleted -= OnTaskCompletedHandler;
             task.OnTaskFailed -= OnTaskFailedHandler;
-            task.CompleteTask();
-            // feedback.ShowSuccessFeedback($"{task.TaskName} completed!");
-
             currentTaskIndex++;
 
             if (currentTaskIndex < tasks.Count)
@@ -94,35 +122,19 @@ namespace VRTraining.Core.Managers
                 EndModule();
         }
 
-        public void FailCurrentTask()
-        {
-            var task = tasks[currentTaskIndex];
-            task.FailTask();
-            // feedback.ShowErrorFeedback($"Failed: {task.TaskName}");
-
-            if (!modeProvider.AllowRetry)
-            {
-                currentTaskIndex++;
-                StartCurrentTask();
-            }
-        }
-
-        private void OnTaskCompletedHandler()
-        {
-            CompleteCurrentTask();
-        }
-
-        private void OnTaskFailedHandler()
-        {
-            FailCurrentTask();
-        }
-
         public void ResetModule()
         {
             foreach (var task in tasks)
+            {
                 task.ResetTask();
+                task.OnTaskCompleted -= OnTaskCompletedHandler;
+                task.OnTaskCompleted += OnTaskCompletedHandler;
+                task.OnTaskFailed -= OnTaskFailedHandler;
+                task.OnTaskFailed += OnTaskFailedHandler;
+            }
 
             currentTaskIndex = 0;
+            isRunning = true;
             StartCurrentTask();
         }
 

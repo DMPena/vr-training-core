@@ -10,28 +10,30 @@ public abstract class AbstractTask : MonoBehaviour, ITask
     public abstract string Description { get; }
     public abstract bool IsOptional { get; }
 
-    public bool IsCompleted { get; protected set; }
+    public TaskState State { get; private set; } = TaskState.NotStarted;
+    public bool IsCompleted => State == TaskState.Completed;
 
     public event System.Action OnTaskCompleted;
     public event System.Action OnTaskFailed;
 
-    public virtual void StartTask() { }
+    public virtual void StartTask()
+    {
+        State = TaskState.Running;
+    }
+
     public virtual void CompleteTask()
     {
-        // IsCompleted = true;
-        // Debug.Log($"[Task] {TaskName} completed!");
-        OnTaskCompleted?.Invoke();
+        FinalizeTaskCompletion();
     }
     public virtual void ResetTask()
     {
-        IsCompleted = false;
+        State = TaskState.NotStarted;
         Debug.Log($"[Task] {TaskName} reset.");
     }
     public abstract string GetHint();
     public virtual void FailTask()
     {
-        OnTaskFailed?.Invoke();
-        Debug.LogWarning($"[Task] {TaskName} failed.");
+        FinalizeTaskFailure();
     }
 
     protected Highlightable highlightTarget;
@@ -106,23 +108,21 @@ public abstract class AbstractTask : MonoBehaviour, ITask
 
     protected void FinalizeTaskCompletion()
     {
-        if (!IsCompleted)
-        {
-            IsCompleted = true;
-            OnTaskCompleted?.Invoke();
-        }
+        if (State == TaskState.Completed || State == TaskState.Failed)
+            return;
+
+        State = TaskState.Completed;
+        OnTaskCompleted?.Invoke();
     }
     
     protected void FinalizeTaskFailure()
     {
-        if (!IsCompleted)
-        {
-            IsCompleted = true;
-            // Place any failure-specific logic here (e.g., logging, analytics, events)
-            // Optionally, you could add an OnTaskFailed event if needed
-            OnTaskFailed?.Invoke();
-            Debug.LogWarning($"[Task] {TaskName} finalized as failed.");
-        }
+        if (State == TaskState.Completed || State == TaskState.Failed)
+            return;
+
+        State = TaskState.Failed;
+        OnTaskFailed?.Invoke();
+        Debug.LogWarning($"[Task] {TaskName} finalized as failed.");
     }
 
     protected void ShowVisualCue(Transform target = null, Vector3? offset = null, float? startSize = null)
