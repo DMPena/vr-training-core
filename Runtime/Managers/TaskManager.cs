@@ -42,6 +42,7 @@ namespace VRTraining.Core.Managers
             foreach (var task in tasks)
             {
                 task.OnTaskCompleted += OnTaskCompletedHandler;
+                task.OnTaskFailed +=  OnTaskFailedHandler;
                 // Debug.Log($"TaskManager: Loaded task - {task.TaskName}: {task.Description}");
             }
             StartModule();
@@ -81,6 +82,7 @@ namespace VRTraining.Core.Managers
 
             var task = tasks[currentTaskIndex];
             task.OnTaskCompleted -= OnTaskCompletedHandler;
+            task.OnTaskFailed -= OnTaskFailedHandler;
             task.CompleteTask();
             // feedback.ShowSuccessFeedback($"{task.TaskName} completed!");
 
@@ -110,6 +112,11 @@ namespace VRTraining.Core.Managers
             CompleteCurrentTask();
         }
 
+        private void OnTaskFailedHandler()
+        {
+            FailCurrentTask();
+        }
+
         public void ResetModule()
         {
             foreach (var task in tasks)
@@ -132,6 +139,7 @@ namespace VRTraining.Core.Managers
             foreach (var task in tasks)
             {
                 task.OnTaskCompleted -= OnTaskCompletedHandler;
+                task.OnTaskFailed -= OnTaskFailedHandler;
             }
         }
 

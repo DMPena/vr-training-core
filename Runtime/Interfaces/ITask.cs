@@ -15,6 +15,7 @@ namespace VRTraining.Core.Interfaces
         void ResetTask();
 
         event System.Action OnTaskCompleted;
+        event System.Action OnTaskFailed;
     }
 }
 

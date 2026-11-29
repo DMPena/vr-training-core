@@ -13,6 +13,7 @@ public abstract class AbstractTask : MonoBehaviour, ITask
     public bool IsCompleted { get; protected set; }
 
     public event System.Action OnTaskCompleted;
+    public event System.Action OnTaskFailed;
 
     public virtual void StartTask() { }
     public virtual void CompleteTask()
@@ -29,6 +30,7 @@ public abstract class AbstractTask : MonoBehaviour, ITask
     public abstract string GetHint();
     public virtual void FailTask()
     {
+        OnTaskFailed?.Invoke();
         Debug.LogWarning($"[Task] {TaskName} failed.");
     }
 
@@ -110,6 +112,7 @@ public abstract class AbstractTask : MonoBehaviour, ITask
             OnTaskCompleted?.Invoke();
         }
     }
+    
     protected void FinalizeTaskFailure()
     {
         if (!IsCompleted)
@@ -117,6 +120,7 @@ public abstract class AbstractTask : MonoBehaviour, ITask
             IsCompleted = true;
             // Place any failure-specific logic here (e.g., logging, analytics, events)
             // Optionally, you could add an OnTaskFailed event if needed
+            OnTaskFailed?.Invoke();
             Debug.LogWarning($"[Task] {TaskName} finalized as failed.");
         }
     }
